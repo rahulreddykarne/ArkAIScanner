@@ -1,0 +1,18 @@
+---
+EXTENDS:
+    - "https://raw.githubusercontent.com/llaville/.github/refs/heads/master/.mega-linter-base.yml"
+ENABLE:
+    - ACTION
+    - EDITORCONFIG
+    - JSON
+    - MARKDOWN
+    - PHP
+    - YAML
+DISABLE_LINTERS:
+    - JSON_PRETTIER
+    - JSON_V8R
+    - MARKDOWN_MARKDOWN_TABLE_FORMATTER
+    - MARKDOWN_MARKDOWN_LINK_CHECK
+    - PHP_PSALM
+    - PHP_PHPCSFIXER
+    - YAML_V8R

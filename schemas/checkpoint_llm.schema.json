@@ -1,0 +1,200 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://wpscanner.local/schemas/checkpoint_llm.schema.json",
+    "title": "LLM Analysis Checkpoint",
+    "description": "Schema for Stage 4 LLM analysis checkpoint file (llm_complete.json)",
+    "type": "object",
+    "required": [
+        "verified",
+        "false_positives"
+    ],
+    "properties": {
+        "verified": {
+            "description": "High-confidence vulnerabilities that passed all LLM stages",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "file",
+                    "line",
+                    "type"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string",
+                        "description": "Absolute or relative path to the vulnerable file"
+                    },
+                    "line": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Line number where vulnerability was found"
+                    },
+                    "type": {
+                        "type": "string",
+                        "description": "Vulnerability type (e.g., SQL_INJECTION, XSS, CSRF)"
+                    },
+                    "severity": {
+                        "type": "string",
+                        "enum": [
+                            "CRITICAL",
+                            "HIGH",
+                            "MEDIUM",
+                            "LOW",
+                            "INFO"
+                        ],
+                        "description": "Severity level of the vulnerability"
+                    },
+                    "llm_final": {
+                        "type": "string",
+                        "enum": [
+                            "YES",
+                            "REVIEW_REQUIRED"
+                        ],
+                        "description": "Final LLM verdict"
+                    },
+                    "llm_verdict": {
+                        "type": "string",
+                        "enum": [
+                            "VULNERABLE",
+                            "REVIEW_REQUIRED"
+                        ],
+                        "description": "LLM vulnerability classification"
+                    },
+                    "llm_confidence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "LLM confidence percentage"
+                    },
+                    "llm_analysis": {
+                        "type": "object",
+                        "properties": {
+                            "verdict": {
+                                "type": "string"
+                            },
+                            "confidence": {
+                                "type": "number"
+                            },
+                            "reasoning": {
+                                "type": "string"
+                            },
+                            "severity": {
+                                "type": "string"
+                            },
+                            "cvss_score": {
+                                "type": "number"
+                            }
+                        }
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Code snippet containing the vulnerability"
+                    },
+                    "plugin": {
+                        "type": "string",
+                        "description": "WordPress plugin name"
+                    }
+                }
+            }
+        },
+        "false_positives": {
+            "description": "Findings rejected by LLM analysis",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "file",
+                    "line",
+                    "type"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string"
+                    },
+                    "line": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "llm_final": {
+                        "type": "string",
+                        "enum": [
+                            "NO"
+                        ],
+                        "const": "NO"
+                    },
+                    "llm_verdict": {
+                        "type": "string",
+                        "enum": [
+                            "FALSE_POSITIVE"
+                        ],
+                        "const": "FALSE_POSITIVE"
+                    },
+                    "llm_confidence": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                    },
+                    "rejection_stage": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "LLM stage that rejected this finding"
+                    },
+                    "rejection_reason": {
+                        "type": "string",
+                        "description": "Reason for rejection"
+                    }
+                }
+            }
+        },
+        "review_required": {
+            "description": "Findings that encountered errors or need manual review",
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "file",
+                    "line",
+                    "type"
+                ],
+                "properties": {
+                    "file": {
+                        "type": "string"
+                    },
+                    "line": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "llm_final": {
+                        "type": "string",
+                        "enum": [
+                            "REVIEW_REQUIRED"
+                        ],
+                        "const": "REVIEW_REQUIRED"
+                    },
+                    "llm_verdict": {
+                        "type": "string",
+                        "enum": [
+                            "REVIEW_REQUIRED"
+                        ],
+                        "const": "REVIEW_REQUIRED"
+                    },
+                    "llm_confidence": {
+                        "type": "number",
+                        "const": 0
+                    },
+                    "error": {
+                        "type": "string",
+                        "description": "Error message explaining why review is required"
+                    }
+                }
+            }
+        }
+    },
+    "additionalProperties": false
+}

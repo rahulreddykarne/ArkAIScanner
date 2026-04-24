@@ -1,0 +1,5 @@
+{
+    "require": {
+        "designsecurity/progpilot": "^1.3"
+    }
+}

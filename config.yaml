@@ -1,0 +1,185 @@
+# WPScanner Configuration File
+
+# MED-002 FIX: Logging configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  console_level: "INFO"  # Console output level
+  file_level: "DEBUG"  # File output level (more detailed)
+  stage2_tool_logging: false  # Reduce per-plugin tool logging verbosity
+
+# Scan Configuration
+scan:
+  plugins_directory: "./downloaded_plugins/extracted"
+  output_directory: "./output"
+  checkpoint_max_age_hours: 24  # MED-006 FIX: Configurable checkpoint age warning threshold
+  checkpoint_directory: "./checkpoints"
+  database: "./output/wpscanner.db"  # SQLite database for persistent storage
+  log_directory: "./logs"  # Log files directory
+  
+  # Stage 1: Fast scanners
+  stage1:
+    tools:
+      - ripgrep
+      - semgrep
+    max_workers: 16  # Optimized for I/O bound tasks (slightly > CPU threads)
+    timeout_per_plugin: 300  # 5 minutes
+    semgrep_rules_dir: "../scan_results/semgrep_rules"  # 25 existing rules
+  
+  # Stage 2: Intensive scanners
+  # Stage 2: Intensive, specialized scanning
+  stage2:
+    enabled: true
+    max_workers: 4  # Parallel plugin scanning
+    timeout_per_plugin: 600  # Global timeout fallback (10 minutes)
+    tool_parallelism: 4  # Tools run in parallel within each plugin
+    
+    # MED-004 FIX: Per-tool timeout configuration
+    tool_timeouts:
+      progpilot: 3600   # PHP security scanner (slow - increased for woocommerce)
+      phpcs: 300        # PHP CodeSniffer
+      phpstan: 300      # PHP static analysis
+      wpgarlic: 600     # WordPress scanner
+      default: 120      # Default for other tools
+    wpgarlic_path: "./wpgarlic"
+    rips_url: "http://localhost/rips/"
+  
+  # File limits
+  max_files_per_plugin: 500
+  max_file_size_kb: 2048
+
+# LLM Configuration
+llm:
+  enabled: true
+  
+  # ==================== 4-STAGE ENSEMBLE PIPELINE ====================
+  # Sequential filtering architecture for maximum accuracy
+  
+  pipeline:
+    enabled: true  # Set to false to use legacy 2-stage pipeline
+    num_stages: 3  # Updated: 2 Ollama models + Claude Opus
+    
+    # Stage 1: Qwen3-Coder 30B - Initial Filtering
+    stage1:
+      provider: "ollama"
+      model: "qwen3-coder:30b"
+      confidence_threshold: 65
+      timeout: 600  # 10 minutes - 32B model can be slow with large context
+      max_workers: 1  # 1 concurrent request to prevent Ollama overload
+      purpose: "initial_filtering"
+      verbosity: "detailed"  # Options: summary | progress | detailed
+      description: "Fast initial filtering to remove obvious false positives"
+    
+    # Stage 2: DeepSeek-R1 70B - Deep Reasoning & Cross-Validation
+    stage2:
+      provider: "ollama"
+      model: "deepseek-r1:70b"
+      confidence_threshold: 80
+      timeout: 1200  # 20 minutes - 70B reasoning model needs time to "think"
+      max_workers: 1  # 1 concurrent request to prevent Ollama overload
+      purpose: "cross_validation"
+      verbosity: "detailed"
+      description: "Deep reasoning validation with DeepSeek-R1 to eliminate complex false positives"
+    
+    # Stage 3: Claude Opus 4.6 (Anthropic API) - Final Verification
+    stage3:
+      provider: "anthropic"
+      model: "claude-opus-4-6"
+      api_key: ""
+      confidence_threshold: 85
+      timeout: 300  # 5 minutes - API calls are typically faster
+      concurrency_limit: 1  # Rate limit protection
+      max_tokens: 8192
+      purpose: "final_verification"
+      verbosity: "detailed"
+      description: "Final high-confidence verification with Claude Opus 4.6"
+  
+  # ==================== PROVIDER SETTINGS ====================
+  
+  # Ollama settings
+  ollama:
+    base_url: "http://localhost:11434"
+    timeout: 1200  # 20 minutes - conservative for large 32B/33B models with 16K context
+    
+    # OPTIMIZED FOR 4x RTX 4090 (96GB VRAM) + 128GB RAM + EPYC 9124
+    num_gpu: 999  # All layers on GPU (4x 4090 = 96GB VRAM total)
+    num_thread: 16  # High CPU threads for preprocessing
+    num_ctx: 16384  # 16K context - sufficient for vulnerability analysis
+    num_parallel: 1  # 1 concurrent stream per model to prevent Ollama 500 overload errors
+                       # Large models (30B/70B) exhaust VRAM headroom under concurrent load
+    
+    # Legacy model configuration (deprecated - use pipeline.stage1/stage2 instead)
+    model_llm1: "qwen3-coder:30b"
+    model_llm2: "deepseek-r1:70b"
+    model: "qwen3-coder:30b"  # Default fallback
+  
+  # Legacy settings removed: vLLM and HuggingFace no longer used (Stage 3 now uses Ollama)
+  
+  # ==================== LEGACY SETTINGS ====================
+  # These settings are used if pipeline.enabled = false
+  
+  confidence_threshold: 85  # Base threshold
+  confidence_threshold_llm1: 65  # LLM1 filter (permissive)
+  confidence_threshold_llm2: 85  # LLM2 verify (strict)
+  
+  console_verbosity:
+    llm1: "progress"
+    llm2: "detailed"
+  
+  max_workers: auto
+  use_cache: true
+
+# Prioritization
+prioritization:
+  cve_candidate_threshold: 70  # Lowered from 85 (was too strict)
+  min_cvss_for_critical: 9.0
+  min_confidence_for_cve: 80  # Lowered from 90 (was too strict)
+  
+  # Custom weights for priority score calculation (must sum to 1.0)
+  weights:
+    llm_confidence: 0.40     # Increased from 0.35 (LLM is most reliable)
+    cvss_score: 0.30         # Unchanged (CVSS is important)
+    multi_tool: 0.05         # Decreased from 0.10 (too harsh penalty)
+    file_importance: 0.10    # Unchanged
+    exploitability: 0.05     # Unchanged
+    stage_depth: 0.10        # Unchanged (rewards multi-stage verification)
+
+# Exploit Generation
+exploits:
+  enabled: false  # DISABLED: User only wants vulnerability descriptions, not exploit code
+  llm_powered: true  # Enable LLM-powered exploit generation
+  detail_level: comprehensive  # basic | detailed | comprehensive - for detailed exploits
+  llm_timeout: 1800  # Timeout for LLM exploit generation (seconds) - 30min for slow models
+  include_exploitation_steps: true  # Generate step-by-step guides - DISABLED for speed
+  generate_for_severity:
+    - CRITICAL
+    - HIGH
+  formats:
+    - python
+    - html
+    - bash
+    - markdown  # Detailed exploitation guide
+  
+  # Two-stage exploit generation pipeline
+  two_stage:
+    enabled: true
+    stage1_model: "claude-opus-4-6"  # Anthropic for creative strategy
+    stage2_model: "qwen3-coder:30b"  # Ollama for code refinement
+
+# Reporting
+reporting:
+  formats:
+    - html
+    - json
+    - csv
+    - excel
+  include_false_positives: true
+  high_priority_report: true   # Separate report for CRITICAL/HIGH findings
+  include_remediation: true    # Include fix recommendations
+  include_cwe: true            # Include CWE IDs for CVE reporting
+  
+# Notifications (optional)
+notifications:
+  enabled: false
+  slack_webhook: ""
+  email: ""
+

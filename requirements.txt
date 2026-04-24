@@ -1,0 +1,31 @@
+# Core dependencies
+requests>=2.31.0
+pyyaml>=6.0
+beautifulsoup4>=4.12.0
+jinja2>=3.1.2
+
+# Visualization (optional)
+networkx>=3.0
+matplotlib>=3.7.0
+
+# Excel report generation (optional)
+openpyxl>=3.1.0
+
+# CLI progress bars (optional)
+tqdm>=4.65.0
+
+# Color terminal output
+colorama>=0.4.6
+
+# System monitoring
+psutil>=5.9.0
+
+# HuggingFace model downloads
+huggingface_hub>=0.20.0
+
+# vLLM for serving large models (optional - required for 4-stage pipeline)
+# Note: vLLM requires CUDA-capable GPU
+# vllm>=0.4.0
+
+# Type checking (development)
+mypy>=1.0.0
